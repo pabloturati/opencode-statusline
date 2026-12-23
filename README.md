@@ -46,7 +46,7 @@ If the Codex CLI is signed in with ChatGPT, replace the plugin string with an ob
 Codex left  5h 19% ↻ 11:17 AM  │  7d 59% ↻ Sat 5:04 PM
 ```
 
-These percentages are **remaining** allowances for the local Codex login, which may differ from OpenCode's account. Times are local. With an OpenAI model selected, the plugin asks `codex app-server` for `account/rateLimits/read` on load and every five minutes. It starts no model turn. Unavailable or expired limits are hidden. While limits are visible, they replace the cost estimate.
+These percentages are **remaining** allowances for the local Codex login, which may differ from OpenCode's account. Times are local. With an OpenAI model selected, the plugin asks `codex app-server` for `account/rateLimits/read` on load, at resets and every five minutes. It starts no model turn. If limits are unavailable, the footer shows a notice and retries after 30 seconds. While limits are visible, they replace the cost estimate.
 
 ## How it works
 

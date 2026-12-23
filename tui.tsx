@@ -44,16 +44,30 @@ function Status() {
   const timer = setInterval(() => setNow(Date.now()), 30000)
   onCleanup(() => clearInterval(timer))
   const [limits, setLimits] = createSignal<Limit[]>([])
+  const [status, setStatus] = createSignal("")
   const visible = () => limits().filter(limit => limit.reset > now())
   const provider = createMemo(() => model()?.providerID)
   createEffect(() => {
-    const path = ctx.options.codex
+    const path = ctx.options?.codex
     if (typeof path !== "string" || provider() !== "openai") return
     let cancel = () => {}
-    const refresh = () => { cancel(); cancel = readLimits(path, setLimits) }
+    let retry: ReturnType<typeof setTimeout> | undefined
+    setStatus("Codex · checking limits…")
+    const refresh = () => {
+      cancel()
+      cancel = readLimits(path, result => {
+        const time = Date.now()
+        const active = result.filter(limit => limit.reset > time)
+        setLimits(active)
+        setStatus(active.length ? "" : "Codex · limits unavailable · retrying")
+        const next = active.length
+          ? Math.min(300000, ...active.map(limit => limit.reset - time + 1000))
+          : 30000
+        retry = setTimeout(refresh, next)
+      })
+    }
     refresh()
-    const interval = setInterval(refresh, 300000)
-    onCleanup(() => { clearInterval(interval); cancel(); setLimits([]) })
+    onCleanup(() => { clearTimeout(retry); cancel(); setLimits([]); setStatus("") })
   })
 
   // Session token totals include previous turns. Only the current window belongs here.
@@ -122,6 +136,7 @@ function Status() {
           </Show>
         </box>
       </Show>
+      <Show when={status()}><text fg={muted} wrapMode="none" truncate>{status()}</text></Show>
       <Show when={visible().length > 0}>
         <box flexDirection="row" height={1}>
           <text fg={muted}>{dimensions().width < 40 ? "Left  " : "Codex left  "}</text>

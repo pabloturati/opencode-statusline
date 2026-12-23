@@ -8,7 +8,10 @@ export type Limit = { label: string; left: number; reset: number }
 // Read the signed-in CLI's limits over stdio without opening any auth files.
 export function readLimits(path: string, update: (limits: Limit[]) => void) {
   const executable = path.startsWith("~/") ? join(homedir(), path.slice(2)) : path
-  if (!isAbsolute(executable)) return () => {}
+  if (!isAbsolute(executable)) {
+    update([])
+    return () => {}
+  }
   const child = spawn(executable, ["app-server"], {
     cwd: homedir(), stdio: ["pipe", "pipe", "ignore"],
   })
