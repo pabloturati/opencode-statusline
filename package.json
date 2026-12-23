@@ -1,5 +1,8 @@
 {
   "name": "opencode-statusline",
+  "description": "A compact OpenCode terminal footer for context usage, Git changes and optional Codex subscription limits.",
+  "repository": "github:pabloturati/opencode-statusline",
+  "files": ["tui.tsx", "activity.ts", "codex.ts", "docs"],
   "version": "0.1.0",
   "private": true,
   "type": "module",
