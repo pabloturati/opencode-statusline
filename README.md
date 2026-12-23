@@ -3,21 +3,22 @@
 A two-line footer for the [OpenCode](https://opencode.ai/) terminal. See how much context is in use without opening the sidebar.
 
 ```text
-📁 release-tools  │  main  │  high
-━━──────────  19%  (51.9k/272k)  │  42m  │  $0.18
+📁 release-tools  │  main  │  high  │  +42 −8
+━━──────────  ctx 19%  (51.9k/272k)  │  42m  │  ~57 t/s
 ```
 
 The model stays in OpenCode's prompt. The footer shows the working folder, Git branch when available, non-default effort, current context and time since the session began. Estimated cost appears only when OpenCode reports a positive amount.
 
 The context bar turns amber at 70% and red at 85%. It measures the current window, not cumulative tokens or subscription limits. Narrow terminals shorten the bar and hide token counts.
 
+`+42 −8` counts uncommitted added and removed lines from OpenCode's working-tree status, across the project. No GitHub requests are made. `~57 t/s` estimates streaming speed from arriving text, reasoning and tool-input chunks (roughly four characters per token). It disappears between generations and can vary by language and model.
+
 ## Use it
 
-Tested with OpenCode 2.5.1. Clone the plugin next to your CLI configuration:
+Tested with OpenCode 2.5.1. From the plugin directory, link it next to your CLI configuration:
 
 ```sh
-git clone https://github.com/pabloturati/opencode-statusline.git \
-  "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode-statusline"
+ln -s "$PWD" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode-statusline"
 ```
 
 Add `./opencode-statusline` to `plugins` in `~/.config/opencode/cli.json` (or the equivalent under `$XDG_CONFIG_HOME`). If the file is new:

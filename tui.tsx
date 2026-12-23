@@ -1,5 +1,6 @@
 import { Plugin, usePlugin } from "@opencode/plugin/tui"
 import { readLimits, type Limit } from "./codex"
+import { changes, streamMeter } from "./activity"
 import { useTerminalDimensions } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 
@@ -20,11 +21,13 @@ function elapsed(ms: number) {
 function Status() {
   const ctx = usePlugin()
   const dimensions = useTerminalDimensions()
-  const narrow = () => dimensions().width < 62
-  const id = () => {
+  const [fitted, setFitted] = createSignal(0)
+  const columns = () => (fitted() || dimensions().width - 4) - 3
+  const narrow = () => columns() < 56
+  const id = createMemo(() => {
     const route = ctx.ui.router.current()
     return route.type === "session" ? route.sessionID : undefined
-  }
+  })
   const session = () => {
     const key = id()
     return key ? ctx.data.session.get(key) : undefined
@@ -37,8 +40,109 @@ function Status() {
   const location = () => session()?.location ?? ctx.location ?? ctx.data.location.default()
   const folder = () => location().directory.split("/").pop() || "/"
   const vcs = ctx.data.location.vcs
-  createEffect(() => { void vcs.sync(location()).catch(() => {}) })
+  const directory = createMemo(() => location().directory)
+  const [diff, setDiff] = createSignal<ReturnType<typeof changes>>()
+  createEffect(() => {
+    const target = { directory: directory() }
+    setDiff(undefined)
+    let disposed = false, pending = false, dirty = false, initial = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    async function refresh() {
+      if (pending) { dirty = true; return }
+      pending = true
+      try {
+        await vcs.sync(target)
+        if (disposed) return
+        if (!vcs.info(target)?.branch?.current) { setDiff(undefined); return }
+        const result = await ctx.client.vcs.status({ location: target })
+        const files = Array.isArray(result) ? result : result.data
+        if (!disposed) {
+          setDiff(Array.isArray(files) ? changes(files) : undefined)
+          // The VCS service can return an empty snapshot while opening a repo.
+          if (initial && !files?.length) schedule()
+          initial = false
+        }
+      } catch {
+        if (!disposed) setDiff(undefined)
+      } finally {
+        pending = false
+        if (dirty && !disposed) { dirty = false; schedule() }
+      }
+    }
+    function schedule() {
+      if (timer) return
+      timer = setTimeout(() => { timer = undefined; void refresh() }, 800)
+    }
+    const stops = [
+      ctx.data.on("filesystem.changed", e => {
+        if (e.location?.directory === target.directory) schedule()
+      }),
+      ctx.data.on("vcs.branch.updated", e => {
+        if (e.location?.directory === target.directory) schedule()
+      }),
+      ctx.data.on("session.step.ended", e => {
+        if (e.data.sessionID === id() && e.data.files?.length) schedule()
+      }),
+    ]
+    void refresh()
+    onCleanup(() => { disposed = true; clearTimeout(timer); stops.forEach(stop => stop()) })
+  })
+  const [speed, setSpeed] = createSignal(0)
+  createEffect(() => {
+    const current = id()
+    if (!current) return
+    const meter = streamMeter()
+    let idle: ReturnType<typeof setTimeout> | undefined
+    let lastChunk = 0
+    function reset() {
+      clearTimeout(idle)
+      idle = undefined
+      meter.reset()
+      setSpeed(0)
+    }
+    function delta({ data }: { data: { sessionID: string; assistantMessageID: string; delta: string } }) {
+      if (data.sessionID !== current || !data.delta) return
+      lastChunk = performance.now()
+      const rate = meter.add(data.assistantMessageID, data.delta.length, lastChunk)
+      if (rate === undefined) return
+      setSpeed(rate)
+      if (!idle) idle = setTimeout(checkIdle, 1500)
+    }
+    function checkIdle() {
+      const left = 1500 - (performance.now() - lastChunk)
+      if (left > 0) idle = setTimeout(checkIdle, left)
+      else reset()
+    }
+    const stops = [
+      ctx.data.on("session.text.delta", delta),
+      ctx.data.on("session.reasoning.delta", delta),
+      ctx.data.on("session.tool.input.delta", delta),
+      ...(["session.step.ended", "session.step.failed", "session.execution.interrupted",
+        "session.execution.failed", "session.execution.succeeded"] as const).map(type =>
+        ctx.data.on(type, e => { if (e.data.sessionID === current) reset() })),
+    ]
+    onCleanup(() => { reset(); stops.forEach(stop => stop()) })
+  })
   const branch = () => vcs.info(location())?.branch?.current
+  const project = createMemo(() => {
+    const d = diff()
+    const gap = narrow() ? 3 : 5
+    const stat = d ? [d.added, d.removed].filter(Boolean).map(n => `+${n}`).join(" ") : ""
+    let space = columns() - 3 - (stat ? stat.length + gap : 0)
+    const variant = effort()
+    const ref = branch() || ""
+    const showEffort = variant && space >= variant.length + gap + (ref ? 25 : 12)
+    if (showEffort) space -= variant.length + gap
+    const branchSize = ref && space >= 12 + gap
+      ? Math.min(ref.length, Math.max(5, Math.floor((space - gap) / 2))) : 0
+    const folderSize = Math.max(2, space - (branchSize ? branchSize + gap : 0))
+    const clip = (s: string, size: number) => s.length <= size ? s : `${s.slice(0, size - 1)}…`
+    return {
+      folder: clip(folder(), folderSize),
+      branch: branchSize ? clip(ref, branchSize) : "",
+      effort: showEffort ? variant : "",
+    }
+  })
   const Divider = () => <text fg={subtle}>{narrow() ? " │ " : "  │  "}</text>
   const [now, setNow] = createSignal(Date.now())
   const timer = setInterval(() => setNow(Date.now()), 30000)
@@ -111,27 +215,43 @@ function Status() {
     return w ? Math.round(100 * w.measured / w.limit) : 0
   }
   const accent = () => percent() >= 85 ? red : percent() >= 70 ? gold : "#83C991"
-  const width = () => dimensions().width < 40 ? 0 : narrow() ? 8 : 12
+  const showSpeed = () => speed() > 0 && columns() >= 31
+  const showCost = () => cost() > 0 && !visible().length && columns() >= (showSpeed() ? 43 : 31)
+  const room = () => columns() - (showSpeed() ? 15 : 0) - (showCost() ? 12 : 0)
+  const counts = () => room() >= 52
+  const width = () => room() >= 36 ? 12 : room() >= 28 ? 8 : 0
   const filled = () => Math.min(width(), Math.round(percent() * width() / 100))
   const cost = () => session()?.cost ?? 0
   return (
-    <box flexDirection="column" width="100%" paddingLeft={3}>
+    <box flexDirection="column" width="100%" paddingLeft={3}
+      onSizeChange={function (this: { width: number }) {
+        const size = this.width
+        queueMicrotask(() => setFitted(size))
+      }}>
       <box flexDirection="row" height={1}>
-        <text fg="#62BED8" truncate wrapMode="none">{`📁 ${folder()}`}</text>
-        <Show when={branch()}><Divider /><text fg={muted} truncate wrapMode="none">{branch()}</text></Show>
-        <Show when={effort()}><Divider /><text fg={muted}>{effort()}</text></Show>
+        <text fg="#62BED8" truncate wrapMode="none">{`📁 ${project().folder}`}</text>
+        <Show when={project().branch}><Divider /><text fg={muted} flexShrink={0}>{project().branch}</text></Show>
+        <Show when={project().effort}><Divider /><text fg={muted}>{project().effort}</text></Show>
+        <Show when={diff()}>{d => <>
+          <Divider />
+          <Show when={d().added}><text flexShrink={0} fg="#83C991">{`+${d().added}`}</text></Show>
+          <Show when={d().removed}><text flexShrink={0} fg={red}>{`${d().added ? " " : ""}−${d().removed}`}</text></Show>
+        </>}</Show>
       </box>
       <Show when={session()}>
         <box flexDirection="row" height={1}>
           <Show when={window()}>{w => <>
-            <text fg={accent()}>{"━".repeat(filled())}</text>
-            <text fg={subtle}>{"─".repeat(width() - filled()) + (width() ? "  " : "")}</text>
+            <Show when={filled() > 0}><text fg={accent()}>{"━".repeat(filled())}</text></Show>
+            <Show when={width() > 0}><text fg={subtle}>{"─".repeat(width() - filled()) + "  "}</text></Show>
             <text fg={accent()}>{`ctx ${percent()}%`}</text>
-            <Show when={!narrow()}><text fg={muted}>{`  (${tokens(w().measured)}/${tokens(w().limit)})`}</text></Show>
+            <Show when={counts()}><text fg={muted}>{`  (${tokens(w().measured)}/${tokens(w().limit)})`}</text></Show>
             <Divider />
           </>}</Show>
           <text fg={muted}>{elapsed(now() - session()!.time.created)}</text>
-          <Show when={cost() > 0 && !visible().length}>
+          <Show when={showSpeed()}>
+            <Divider /><text fg="#82B9E8">{`~${speed()} t/s`}</text>
+          </Show>
+          <Show when={showCost()}>
             <Divider /><text fg={gold}>{cost() < 0.01 ? "<$0.01" : `$${cost().toFixed(2)}`}</text>
           </Show>
         </box>
@@ -139,12 +259,12 @@ function Status() {
       <Show when={status()}><text fg={muted} wrapMode="none" truncate>{status()}</text></Show>
       <Show when={visible().length > 0}>
         <box flexDirection="row" height={1}>
-          <text fg={muted}>{dimensions().width < 40 ? "Left  " : "Codex left  "}</text>
+          <text fg={muted}>{columns() < 33 ? "Left  " : "Codex left  "}</text>
           <For each={visible()}>{(limit, index) => <>
             <Show when={index() > 0}><Divider /></Show>
             <text fg={muted}>{`${limit.label} `}</text>
             <text fg={limit.left <= 10 ? red : limit.left <= 25 ? gold : "#83C991"}>{`${limit.left}%`}</text>
-            <Show when={dimensions().width >= 70}>
+            <Show when={columns() >= 59}>
               <text fg={muted}>{` ↻ ${limit.label === "7d" ? weekday.format(limit.reset) + " " : ""}${resetTime.format(limit.reset)}`}</text>
             </Show>
           </>}</For>
