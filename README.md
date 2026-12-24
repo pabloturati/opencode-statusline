@@ -1,30 +1,28 @@
 # OpenCode Statusline
 
-A compact footer for [OpenCode](https://opencode.ai/) that shows how much context you’ve used and, optionally, how much of your Codex subscription is left.
+A compact [OpenCode](https://opencode.ai/) footer for context usage, Git changes and live generation speed. Add a third row for Codex limits and reset times.
 
 ![OpenCode footer showing 48% context used, 82% of the five-hour Codex allowance left and 49% of the weekly allowance left](docs/images/statusline.png)
 
-[Install](#install) · [Show Codex limits](#show-codex-limits) · [How it works](docs/how-it-works.md) · [Troubleshooting](docs/how-it-works.md#troubleshooting)
+**`ctx` is how much of this conversation’s context window you’ve used. `Codex left` is how much of your subscription allowance remains.** Here the conversation uses 48% of the window, and 82% of the five-hour allowance is still available.
 
-## What you’ll see
+[Install](#install) · [Git screenshots](#inside-a-git-repository) · [Codex limits](#show-codex-limits) · [How it works](docs/how-it-works.md) · [Troubleshooting](docs/how-it-works.md#troubleshooting)
 
-The footer sits just below the prompt. The model stays in OpenCode’s own row.
+## Reading the footer
 
-![OpenCode’s Build prompt and model selector above the three-row statusline](docs/images/prompt.png)
+| Reading | What it tells you |
+| --- | --- |
+| `feat/npm-package` · `+22 −8` | The current branch and uncommitted lines added and removed across the working tree. Counts disappear when the tree is clean. |
+| `ctx 48%` · `131k/272k` | Current context, including the effect of compaction. The gauge turns amber at 70% and red at 85%. |
+| `11h 44m` | Time since you opened the session, including idle time. |
+| `~57 t/s` | Estimated tokens per second. Only visible while the model is generating. |
+| `5h 82%` · `7d 49%` | Optional Codex allowances. `↻` marks the next reset in your local time. |
 
-| Row | Always visible in a session | When relevant |
-| --- | --- | --- |
-| Project | Working folder | Git branch, non-default reasoning effort and uncommitted changes like `+42 −8` |
-| Session | Elapsed time | Context gauge and token counts, estimated generation speed while streaming, reported cost |
-| Codex *(optional)* | Five-hour and weekly allowances when available | Local reset times when space permits |
+The project and session rows work without Codex. They also show non-default reasoning effort and, when available, a session cost estimate in place of subscription limits.
 
-**`ctx` counts up. `Codex left` counts down.** In the screenshot, the conversation has filled 48% of the model’s context window. The five-hour Codex window still has 82% available.
+## Inside a Git repository
 
-Narrow panes drop the reset times and token counts first. Clean repositories show no change counts. When generation stops, the speed indicator disappears.
-
-### Inside a Git repository
-
-The same working tree at two widths. In the narrower pane, the project and branch names shorten to keep the line counts visible.
+These terminal captures show the same working tree at two widths. The narrow view shortens the folder and branch names to keep `+22 −8` visible. Git data comes from OpenCode, with no GitHub polling.
 
 **100 columns · Flint**
 
@@ -33,8 +31,6 @@ The same working tree at two widths. In the narrower pane, the project and branc
 **52 columns · DeepSeek**
 
 ![DeepSeek selected in a narrow OpenCode pane, with shortened names and both change counts visible](docs/images/git-compact.png)
-
-These images were rendered from terminal captures of the installed package. The project and session rows work independently of Codex. The subscription row is specific to the OpenAI provider.
 
 ## Install
 
@@ -63,7 +59,9 @@ git clone https://github.com/pabloturati/opencode-statusline.git "$config/openco
 
 ## Show Codex limits
 
-This optional row uses the [Codex CLI](https://developers.openai.com/codex/cli/) signed in with ChatGPT. Check your executable path and login:
+![OpenCode’s Build prompt and model selector above the three-row statusline](docs/images/prompt.png)
+
+The optional row shows five-hour and weekly limits. It hides reset times in narrow panes. To enable it, check that the [Codex CLI](https://developers.openai.com/codex/cli/) is signed in with ChatGPT:
 
 ```sh
 command -v codex
@@ -85,7 +83,7 @@ Replace the string entry in `cli.json` with the object below. Set `codex` to the
 
 Run `/reload` and select an OpenAI model. The allowances belong to **the account signed in to the local Codex CLI**, which can differ from the account used by OpenCode.
 
-The plugin doesn’t read credential files, call GitHub or start a model turn. [See what runs and when →](docs/how-it-works.md)
+The footer asks the CLI for limits every five minutes or at the next reset, whichever comes first. It doesn’t read credential files or start a model turn. [See what runs and when →](docs/how-it-works.md)
 
 ## Update or remove
 
