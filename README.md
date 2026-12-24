@@ -36,6 +36,18 @@ These terminal captures show the same working tree at two widths. The narrow vie
 
 Tested on macOS with **OpenCode 2.5.1**. This community [TUI plugin](https://opencode.ai/docs/build/plugins/cli/) is not built by or affiliated with the OpenCode team.
 
+### From npm
+
+Add [@pabloturati/opencode-statusline](https://www.npmjs.com/package/@pabloturati/opencode-statusline) to `~/.config/opencode/cli.json` (or `$XDG_CONFIG_HOME/opencode/cli.json`). If you already have a `plugins` array, append just the package entry.
+
+```json
+{
+  "plugins": ["@pabloturati/opencode-statusline@0.1.0"]
+}
+```
+
+Run `/reload` in OpenCode and open a session. OpenCode installs the pinned package for you. This replaces the default prompt footer, so use only one footer plugin at a time.
+
 ### From source
 
 OpenCode loads a local checkout directly. No build step or `npm install` required.
@@ -47,7 +59,7 @@ config="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 git clone https://github.com/pabloturati/opencode-statusline.git "$config/opencode-statusline"
 ```
 
-**2. Enable it** in `~/.config/opencode/cli.json` (or `$XDG_CONFIG_HOME/opencode/cli.json`). If you already have a `plugins` array, append the entry.
+**2. Use the local path** instead of the npm entry in `cli.json`:
 
 ```json
 {
@@ -55,7 +67,7 @@ git clone https://github.com/pabloturati/opencode-statusline.git "$config/openco
 }
 ```
 
-**3. Run `/reload`** in OpenCode and open a session. The statusline replaces the default prompt footer, so enable only one footer replacement at a time.
+**3. Run `/reload`** in OpenCode and open a session.
 
 ## Show Codex limits
 
@@ -74,20 +86,20 @@ Replace the string entry in `cli.json` with the object below. Set `codex` to the
 {
   "plugins": [
     {
-      "package": "./opencode-statusline",
+      "package": "@pabloturati/opencode-statusline@0.1.0",
       "options": { "codex": "~/.local/bin/codex" }
     }
   ]
 }
 ```
 
-Run `/reload` and select an OpenAI model. The allowances belong to **the account signed in to the local Codex CLI**, which can differ from the account used by OpenCode.
+For a source installation, use `"package": "./opencode-statusline"` instead. Run `/reload` and select an OpenAI model. The allowances belong to **the account signed in to the local Codex CLI**, which can differ from the account used by OpenCode.
 
 The footer asks the CLI for limits every five minutes or at the next reset, whichever comes first. It doesn’t read credential files or start a model turn. [See what runs and when →](docs/how-it-works.md)
 
 ## Update or remove
 
-To update a cloned installation:
+For npm, change the pinned version in `cli.json` and run `/reload`. For a cloned installation:
 
 ```sh
 git -C "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode-statusline" pull --ff-only

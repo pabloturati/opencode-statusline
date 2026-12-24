@@ -35,18 +35,9 @@ for (const [i, filename] of sources.entries()) {
   await writeFile(`dist/${files[i]}`, result.code + "\n")
 }
 const readme = (await readFile("README.md", "utf8"))
-  .replace(/### From source[\s\S]*?## Show Codex limits/, `Add the package to the \`plugins\` array in \`~/.config/opencode/cli.json\` and run \`/reload\`:
-
-\`\`\`json
-{
-  "plugins": ["${pkg.name}@${pkg.version}"]
-}
-\`\`\`
-
-This replaces the default prompt footer. Enable only one footer replacement at a time.
-
-## Show Codex limits`)
-  .replaceAll('"./opencode-statusline"', `"${pkg.name}@${pkg.version}"`)
+  .replace(/### From source[\s\S]*?## Show Codex limits/, "## Show Codex limits")
+  .replace('For a source installation, use `"package": "./opencode-statusline"` instead. ', "")
+  .replaceAll(/"@pabloturati\/opencode-statusline@[^"]+"/g, `"${pkg.name}@${pkg.version}"`)
   .replace(/## Update or remove[\s\S]*?## Feedback/, `## Update or remove
 
 Change the pinned version in \`cli.json\` to update, or remove the entry to restore the default footer. Run \`/reload\`.
