@@ -1,16 +1,30 @@
 {
-  "name": "opencode-statusline",
+  "name": "@pabloturati/opencode-statusline",
   "description": "A compact OpenCode terminal footer for context usage, Git changes and optional Codex subscription limits.",
-  "repository": "github:pabloturati/opencode-statusline",
-  "files": ["tui.tsx", "activity.ts", "codex.ts", "docs"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pabloturati/opencode-statusline.git"
+  },
+  "homepage": "https://github.com/pabloturati/opencode-statusline#readme",
+  "bugs": "https://github.com/pabloturati/opencode-statusline/issues",
+  "author": "Pablo Turati",
+  "license": "MIT",
+  "keywords": ["opencode", "opencode-plugin", "statusline", "codex", "tui"],
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": { "./tui": "./tui.tsx" },
-  "peerDependencies": {
-    "@opencode/plugin": "^2.5.1",
-    "@opentui/core": ">=0.8.0",
-    "@opentui/solid": ">=0.8.0",
-    "solid-js": "^1.9.0"
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "pack:check": "npm run build && npm pack ./dist --dry-run --ignore-scripts"
+  },
+  "overrides": {
+    "babel-plugin-jsx-dom-expressions": { "parse5": "8.1.1" }
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.21",
+    "@babel/preset-typescript": "7.29.17",
+    "babel-preset-solid": "1.9.19"
   }
 }

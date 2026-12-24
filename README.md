@@ -22,9 +22,27 @@ The footer sits just below the prompt. The model stays in OpenCode’s own row.
 
 Narrow panes drop the reset times and token counts first. Clean repositories show no change counts. When generation stops, the speed indicator disappears.
 
+### Inside a Git repository
+
+The same working tree at two widths. In the narrower pane, the project and branch names shorten to keep the line counts visible.
+
+**100 columns · Flint**
+
+![Flint selected in OpenCode, with opencode-statusline on feat/npm-package and 22 added lines and 8 removed](docs/images/git-wide.png)
+
+**52 columns · DeepSeek**
+
+![DeepSeek selected in a narrow OpenCode pane, with shortened names and both change counts visible](docs/images/git-compact.png)
+
+These images were rendered from terminal captures of the installed package. The project and session rows work independently of Codex. The subscription row is specific to the OpenAI provider.
+
 ## Install
 
-Tested on macOS with **OpenCode 2.5.1**. This is a community [TUI plugin](https://opencode.ai/docs/build/plugins/cli/). OpenCode loads the source directly. No build step or `npm install` required.
+Tested on macOS with **OpenCode 2.5.1**. This community [TUI plugin](https://opencode.ai/docs/build/plugins/cli/) is not built by or affiliated with the OpenCode team.
+
+### From source
+
+OpenCode loads a local checkout directly. No build step or `npm install` required.
 
 **1. Clone the plugin** into your OpenCode configuration directory:
 
@@ -82,3 +100,9 @@ To restore OpenCode’s default footer, remove the plugin entry from `cli.json`.
 ## Feedback
 
 [Open an issue](https://github.com/pabloturati/opencode-statusline/issues) with your OpenCode version, operating system, terminal width and what you expected to see. For layout issues, a screenshot cropped to the footer helps.
+
+## Development
+
+See the [package and verification guide](docs/releasing.md) for an isolated build and release checklist.
+
+[MIT](LICENSE) © Pablo Turati
